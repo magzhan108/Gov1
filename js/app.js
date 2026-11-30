@@ -48,10 +48,17 @@ function saveReports(r) { localStorage.setItem(STORAGE_KEY, JSON.stringify(r)); 
 
 function addReport(data) {
     const cur = getCurrentUser();
+    if (!cur) {
+        showToast('Хабарлама жіберу үшін алдымен жүйеге кіріңіз!', 'error');
+        openAuthModal('login');
+        return null;
+    }
+
     data.id = data.id || (Date.now().toString(36) + Math.random().toString(36).substr(2, 5));
     data.date = new Date().toISOString();
     data.status = 'new';
-    data.userId = cur ? cur.id : null;
+    data.userId = cur.id;
+    data.author = data.author || cur.name || 'Азамат';
     data.comments = []; // комментарийлер массиві
 
     // 1. Firebase бұлтты базасына сақтау
@@ -212,6 +219,15 @@ function navigate(page, data) {
     if (page === 'admin') {
         if (!user || user.role !== 'admin') {
             showToast('Әкімшілік панеліне кіру үшін әкімшілік аккаунтымен жүйеге кіріңіз!', 'error');
+            openAuthModal('login');
+            return;
+        }
+    }
+
+    // Мәселе жіберу: тек жүйеге кірген қолданушылар үшін
+    if (page === 'report') {
+        if (!user) {
+            showToast('Хабарлама жіберу үшін алдымен жүйеге кіріңіз немесе тіркеліңіз!', 'info');
             openAuthModal('login');
             return;
         }
@@ -434,6 +450,13 @@ function initReportForm() {
 
     form.addEventListener('submit', e => {
         e.preventDefault();
+        const cur = getCurrentUser();
+        if (!cur) {
+            showToast('Хабарлама жіберу үшін жүйеге кіріңіз!', 'error');
+            openAuthModal('login');
+            return;
+        }
+
         const cat = document.getElementById('category').value;
         const desc = document.getElementById('description').value.trim();
         const addr = document.getElementById('address').value.trim();
@@ -444,8 +467,10 @@ function initReportForm() {
         if (!desc) return showToast('Сипаттама жазыңыз', 'error');
         if (selectedLat === null) return showToast('Картадан орынды белгілеңіз', 'error');
 
-        addReport({ category: cat, description: desc, address: addr, author: author, contact: contact, lat: selectedLat, lng: selectedLng, photos: uploadedPhotos });
-        document.getElementById('successModal').classList.add('active');
+        const created = addReport({ category: cat, description: desc, address: addr, author: author, contact: contact, lat: selectedLat, lng: selectedLng, photos: uploadedPhotos });
+        if (created) {
+            document.getElementById('successModal').classList.add('active');
+        }
     });
 
     document.getElementById('newReportBtn').addEventListener('click', () => {
@@ -817,9 +842,35 @@ function updateAuthUI() {
     }
 }
 
-function openAuthModal() {
+function switchAuthTab(tab) {
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const title = document.getElementById('authModalTitle');
+    const subtitle = document.getElementById('authModalSubtitle');
+
+    if (tab === 'register') {
+        if (loginForm) loginForm.style.display = 'none';
+        if (registerForm) registerForm.style.display = 'block';
+        if (tabLogin) { tabLogin.classList.remove('btn-primary'); tabLogin.classList.add('btn-secondary'); }
+        if (tabRegister) { tabRegister.classList.remove('btn-secondary'); tabRegister.classList.add('btn-primary'); }
+        if (title) title.textContent = 'Тіркелу';
+        if (subtitle) subtitle.textContent = 'Азамат ретінде тіркеліп, мәселе жіберіңіз';
+    } else {
+        if (loginForm) loginForm.style.display = 'block';
+        if (registerForm) registerForm.style.display = 'none';
+        if (tabLogin) { tabLogin.classList.remove('btn-secondary'); tabLogin.classList.add('btn-primary'); }
+        if (tabRegister) { tabRegister.classList.remove('btn-primary'); tabRegister.classList.add('btn-secondary'); }
+        if (title) title.textContent = 'Жүйеге кіру';
+        if (subtitle) subtitle.textContent = 'Хабарлама жіберу және пікір қалдыру үшін кіріңіз';
+    }
+}
+
+function openAuthModal(tab = 'login') {
     const modal = document.getElementById('authModal');
     if (modal) {
+        switchAuthTab(tab);
         modal.classList.add('active');
         modal.onclick = function (e) {
             if (e.target === modal) closeAuthModal();
@@ -832,14 +883,76 @@ function closeAuthModal() {
     if (modal) modal.classList.remove('active');
 }
 
-function handleLogin(e) {
+async function handleRegister(e) {
+    e.preventDefault();
+    const name = (document.getElementById('regName')?.value || '').trim();
+    const username = (document.getElementById('regUsername')?.value || '').trim().toLowerCase();
+    const password = (document.getElementById('regPassword')?.value || '').trim();
+
+    if (!name || !username || !password) {
+        return showToast('Барлық өрістерді толтырыңыз!', 'error');
+    }
+    if (password.length < 4) {
+        return showToast('Құпиясөз кемінде 4 таңба болуы керек!', 'error');
+    }
+
+    // Әкімшілік логиндерін тіркеуге тыйым салу
+    const reserved = ['admin', 'admin@qala.kz', 'admin@gov.kz', 'administrator'];
+    if (reserved.includes(username)) {
+        return showToast('Бұл логин бос емес, басқа логин таңдаңыз!', 'error');
+    }
+
+    let users = getUsers();
+    if (users.some(u => (u.username || '').toLowerCase() === username || (u.email || '').toLowerCase() === username)) {
+        return showToast('Бұл логин бұрыннан тіркелген!', 'error');
+    }
+
+    // Firestore-дан да бар-жоғын тексеру
+    if (typeof isFirebaseConfigured !== 'undefined' && isFirebaseConfigured && db) {
+        try {
+            const snap = await db.collection('users').where('username', '==', username).limit(1).get();
+            if (!snap.empty) {
+                return showToast('Бұл логин бұрыннан тіркелген!', 'error');
+            }
+        } catch (err) {
+            console.warn('Firestore user check warning:', err);
+        }
+    }
+
+    const newUser = {
+        id: 'user_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
+        name: name,
+        username: username,
+        email: username.includes('@') ? username : '',
+        password: password,
+        role: 'citizen', // Тек азамат рөлі беріледі
+        createdAt: new Date().toISOString()
+    };
+
+    users.push(newUser);
+    saveUsers(users);
+
+    if (typeof isFirebaseConfigured !== 'undefined' && isFirebaseConfigured && db) {
+        db.collection('users').doc(newUser.id).set(newUser).catch(err => {
+            console.warn('Firestore user save warning:', err);
+        });
+    }
+
+    const sessionUser = { id: newUser.id, name: newUser.name, username: newUser.username, email: newUser.email, role: 'citizen' };
+    setCurrentUser(sessionUser);
+    document.getElementById('registerForm')?.reset();
+    closeAuthModal();
+    showToast(`Тіркелу сәтті аяқталды! Қош келдіңіз, ${newUser.name}!`, 'success');
+}
+
+async function handleLogin(e) {
     e.preventDefault();
     const loginEl = document.getElementById('loginUsername') || document.getElementById('loginEmail');
     const passEl = document.getElementById('loginPassword');
     const loginVal = (loginEl?.value || '').trim().toLowerCase();
     const passVal = (passEl?.value || '').trim();
 
-    // Дайын әкімшілік аккаунты: admin / admin (немесе admin123)
+    // 1. Дайын әкімшілік аккаунты: admin / admin (немесе admin123)
     const isLoginAdmin = (loginVal === 'admin' || loginVal === 'admin@qala.kz' || loginVal === 'admin@gov.kz');
     const isPassAdmin = (passVal === 'admin' || passVal === 'admin123' || passVal === 'admin12345' || passVal === 'Admin123!');
 
@@ -868,11 +981,52 @@ function handleLogin(e) {
         return;
     }
 
+    // 2. Тіркелген азаматтарды тексеру (жергілікті + Firestore)
+    let matchedUser = getUsers().find(u =>
+        ((u.username || '').toLowerCase() === loginVal || (u.email || '').toLowerCase() === loginVal) &&
+        u.password === passVal
+    );
+
+    if (!matchedUser && typeof isFirebaseConfigured !== 'undefined' && isFirebaseConfigured && db) {
+        try {
+            const snap = await db.collection('users').where('username', '==', loginVal).limit(1).get();
+            if (!snap.empty) {
+                const docData = snap.docs[0].data();
+                if (docData.password === passVal) {
+                    matchedUser = { ...docData, id: snap.docs[0].id };
+                }
+            }
+        } catch (err) {
+            console.warn('Firestore login check warning:', err);
+        }
+    }
+
+    if (matchedUser) {
+        const sessionUser = {
+            id: matchedUser.id,
+            name: matchedUser.name,
+            username: matchedUser.username,
+            email: matchedUser.email || '',
+            role: matchedUser.role === 'admin' ? 'citizen' : (matchedUser.role || 'citizen')
+        };
+        setCurrentUser(sessionUser);
+        document.getElementById('loginForm')?.reset();
+        closeAuthModal();
+        showToast(`Қош келдіңіз, ${sessionUser.name}!`, 'success');
+        if (currentPage === 'detail' && currentDetailId) {
+            openDetail(currentDetailId);
+        }
+        return;
+    }
+
     showToast('Логин немесе құпиясөз қате!', 'error');
 }
 
 function logout() {
     setCurrentUser(null);
+    if (typeof auth !== 'undefined' && auth && auth.currentUser) {
+        auth.signOut().catch(() => {});
+    }
     showToast('Жүйеден шықтыңыз', 'info');
     navigate('home');
 }

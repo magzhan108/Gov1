@@ -339,22 +339,27 @@
         </section>
     </div>
 
-    <!-- Әкімшілікке кіру модалы -->
+    <!-- Кіру және тіркелу модалы -->
     <div class="modal" id="authModal">
         <div class="modal-content auth-modal-content">
             <button class="modal-close" onclick="closeAuthModal()">&times;</button>
-            <div style="text-align:center;margin-bottom:20px;">
+            <div style="text-align:center;margin-bottom:18px;">
                 <div style="background:#dbeafe;color:#1d4ed8;margin:0 auto 12px;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.6rem;">
-                    <i class="fas fa-user-shield"></i>
+                    <i class="fas fa-user-circle"></i>
                 </div>
-                <h3 style="font-size:1.3rem;font-weight:700;color:var(--text);">Әкімшілік жүйесіне кіру</h3>
-                <p style="font-size:0.88rem;color:var(--text-light);margin-top:4px;">Мәселелерді басқару үшін кіріңіз</p>
+                <h3 id="authModalTitle" style="font-size:1.3rem;font-weight:700;color:var(--text);">Жүйеге кіру</h3>
+                <p id="authModalSubtitle" style="font-size:0.88rem;color:var(--text-light);margin-top:4px;">Хабарлама жіберу және пікір қалдыру үшін кіріңіз</p>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-bottom:18px;background:var(--bg);padding:4px;border-radius:10px;">
+                <button type="button" id="tabLogin" class="btn btn-sm btn-primary" style="flex:1;" onclick="switchAuthTab('login')">Кіру</button>
+                <button type="button" id="tabRegister" class="btn btn-sm btn-secondary" style="flex:1;" onclick="switchAuthTab('register')">Тіркелу</button>
             </div>
 
             <!-- Кіру формасы -->
             <form id="loginForm" class="auth-form" onsubmit="handleLogin(event)">
                 <div class="form-group">
-                    <label for="loginUsername"><i class="fas fa-user"></i> Логин</label>
+                    <label for="loginUsername"><i class="fas fa-user"></i> Логин немесе Email</label>
                     <input type="text" id="loginUsername" placeholder="Логинді жазыңыз" required autocomplete="off">
                 </div>
                 <div class="form-group">
@@ -363,6 +368,25 @@
                 </div>
                 <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:10px;">
                     <i class="fas fa-sign-in-alt"></i> Жүйеге кіру
+                </button>
+            </form>
+
+            <!-- Тіркелу формасы (Тек азаматтар үшін) -->
+            <form id="registerForm" class="auth-form" onsubmit="handleRegister(event)" style="display:none;">
+                <div class="form-group">
+                    <label for="regName"><i class="fas fa-id-card"></i> Аты-жөніңіз</label>
+                    <input type="text" id="regName" placeholder="Мысалы: Айдос Серіков" required autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="regUsername"><i class="fas fa-user"></i> Логин немесе Email</label>
+                    <input type="text" id="regUsername" placeholder="Логин ойлап табыңыз" required autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="regPassword"><i class="fas fa-lock"></i> Құпиясөз</label>
+                    <input type="password" id="regPassword" placeholder="Кемінде 4 таңба" minlength="4" required autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg" style="margin-top:10px;">
+                    <i class="fas fa-user-plus"></i> Тіркелу
                 </button>
             </form>
         </div>
