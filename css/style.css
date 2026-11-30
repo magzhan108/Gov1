@@ -112,6 +112,20 @@ img {
     font-size: 1.5rem;
 }
 
+.nav-logo-img {
+    height: 48px;
+    width: auto;
+    max-width: 190px;
+    object-fit: contain;
+    border-radius: 8px;
+    display: block;
+}
+
+.navbar-admin .nav-logo-img {
+    background: #ffffff;
+    padding: 2px 8px;
+}
+
 .nav-links {
     list-style: none;
     display: flex;
@@ -1371,9 +1385,14 @@ img {
 iframe[src*="netlify"],
 .netlify-badge,
 #netlify-identity-widget,
-div[class*="netlify"] {
+[class*="netlify"],
+[id*="netlify"],
+a[href*="netlify.com"],
+netlify-badge {
     display: none !important;
     visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
 }
 
 /* ---------- Responsive ---------- */

@@ -76,6 +76,12 @@ function addReport(data) {
 }
 
 function updateReportStatus(id, status, note = '') {
+    const cur = getCurrentUser();
+    if (!cur || cur.role !== 'admin') {
+        showToast('Статусты тек әкімшілік өкілі өзгерте алады!', 'error');
+        return null;
+    }
+
     const updatedAt = new Date().toISOString();
 
     // 1. Firebase бұлтты базасында жаңарту (Realtime синхрондау барлық құрылғыларға тарайды)
@@ -129,6 +135,14 @@ function addComment(reportId, comment) {
 function getReportById(id) { return getReports().find(x => x.id === id); }
 
 function deleteReport(id) {
+    const cur = getCurrentUser();
+    const reports = getReports();
+    const r = reports.find(x => x.id === id);
+    if (!cur || (cur.role !== 'admin' && (!r || r.userId !== cur.id))) {
+        showToast('Өшіруге құқығыңыз жоқ!', 'error');
+        return;
+    }
+
     // Firebase-тен жою
     if (typeof isFirebaseConfigured !== 'undefined' && isFirebaseConfigured && db) {
         db.collection('reports').doc(id).delete().then(() => {
@@ -136,7 +150,6 @@ function deleteReport(id) {
         }).catch(err => console.error('Firebase delete error:', err));
     }
 
-    const reports = getReports();
     const filtered = reports.filter(x => x.id !== id);
     saveReports(filtered);
     showToast('Хабарлама жойылды', 'info');
@@ -585,6 +598,11 @@ function adminButtons(r) {
 }
 
 function changeStatus(id, st) {
+    const cur = getCurrentUser();
+    if (!cur || cur.role !== 'admin') {
+        showToast('Статусты тек әкімшілік өкілі өзгерте алады!', 'error');
+        return;
+    }
     const updated = updateReportStatus(id, st);
     if (updated) {
         showToast(`Статус өзгертілді: ${STATUSES[st] ? STATUSES[st].label : st}`, 'success');
@@ -604,22 +622,24 @@ function openDetail(id) {
     const photos = r.photos && r.photos.length ? `<div class="detail-images">${r.photos.map(p => `<img src="${p}" alt="Мәселе суреті">`).join('')}</div>` : '';
 
     const user = getCurrentUser();
+    const isAdmin = user && user.role === 'admin';
     const isAuthor = user && r.userId && user.id === r.userId;
 
-    let actionButtonsHtml = `
-    <div class="admin-control-box">
-        <h4><i class="fas fa-user-shield"></i> Әкімшілік басқару (статусты өзгерту):</h4>
-        <div class="detail-actions">
-            <button class="btn btn-warning" onclick="changeStatusDetail('in-progress')"><i class="fas fa-spinner"></i> Қарауға алу</button>
-            <button class="btn btn-success" onclick="changeStatusDetail('resolved')"><i class="fas fa-check"></i> Шешілді деп белгілеу</button>
-            <button class="btn btn-danger" onclick="changeStatusDetail('rejected')"><i class="fas fa-times"></i> Қабылданбады</button>
-            <button class="btn btn-secondary" onclick="if(confirm('Жоюға сенімдісіз бе?')){deleteReport('${r.id}');navigate('admin');}"><i class="fas fa-trash"></i> Жою</button>
+    let actionButtonsHtml = '';
+    if (isAdmin) {
+        actionButtonsHtml = `
+        <div class="admin-control-box">
+            <h4><i class="fas fa-user-shield"></i> Әкімшілік басқару (статусты өзгерту):</h4>
+            <div class="detail-actions">
+                <button class="btn btn-warning" onclick="changeStatusDetail('in-progress')"><i class="fas fa-spinner"></i> Қарауға алу</button>
+                <button class="btn btn-success" onclick="changeStatusDetail('resolved')"><i class="fas fa-check"></i> Шешілді деп белгілеу</button>
+                <button class="btn btn-danger" onclick="changeStatusDetail('rejected')"><i class="fas fa-times"></i> Қабылданбады</button>
+                <button class="btn btn-secondary" onclick="if(confirm('Жоюға сенімдісіз бе?')){deleteReport('${r.id}');navigate('admin');}"><i class="fas fa-trash"></i> Жою</button>
+            </div>
         </div>
-    </div>
-    `;
-
-    if (isAuthor) {
-        actionButtonsHtml += `
+        `;
+    } else if (isAuthor) {
+        actionButtonsHtml = `
         <div class="author-control-box" style="margin-top: 16px; margin-bottom: 24px;">
             <button class="btn btn-sm btn-secondary" onclick="if(confirm('Өз өтінішіңізді жойғыңыз келе ме?')){deleteReport('${r.id}');navigate('my-reports');}">
                 <i class="fas fa-trash"></i> Өтінішімді жою
@@ -662,6 +682,11 @@ function openDetail(id) {
 }
 
 function changeStatusDetail(st) {
+    const cur = getCurrentUser();
+    if (!cur || cur.role !== 'admin') {
+        showToast('Статусты тек әкімшілік өкілі өзгерте алады!', 'error');
+        return;
+    }
     if (!currentDetailId) return;
     const updated = updateReportStatus(currentDetailId, st);
     if (updated) {
@@ -1100,5 +1125,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Басты бетті жүктеу
     initHome();
+
+    // Powered by Netlify белгішесін жою (егер DOM-ға қосылса)
+    const removeNetlifyBadge = () => {
+        document.querySelectorAll('a[href*="netlify"], [id*="netlify"], [class*="netlify"], netlify-badge').forEach(el => {
+            el.style.setProperty('display', 'none', 'important');
+            el.remove();
+        });
+        document.querySelectorAll('body > *').forEach(el => {
+            if (el.textContent && el.textContent.includes('Powered by Netlify') && !el.querySelector('#page-home')) {
+                el.remove();
+            }
+        });
+    };
+    removeNetlifyBadge();
+    setTimeout(removeNetlifyBadge, 500);
+    setTimeout(removeNetlifyBadge, 1500);
 });
 
