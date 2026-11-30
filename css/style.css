@@ -96,7 +96,7 @@ img {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 64px;
+    height: 76px;
 }
 
 .nav-logo {
@@ -113,17 +113,17 @@ img {
 }
 
 .nav-logo-img {
-    height: 48px;
+    height: 60px;
     width: auto;
-    max-width: 190px;
+    max-width: 240px;
     object-fit: contain;
-    border-radius: 8px;
     display: block;
 }
 
 .navbar-admin .nav-logo-img {
     background: #ffffff;
-    padding: 2px 8px;
+    padding: 4px 10px;
+    border-radius: 10px;
 }
 
 .nav-links {
